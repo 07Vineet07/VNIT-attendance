@@ -5,43 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VNIT Attendance — Sign In</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="auth-page">
   <div class="auth-card">
     <h1>VNIT Attendance</h1>
     <p class="muted">75% minimum attendance tracker for VNIT students.</p>
 
-    <div class="tabs">
-      <button type="button" class="tab active" data-tab="login">Sign In</button>
-      <button type="button" class="tab" data-tab="register">Register</button>
-    </div>
-
     <div id="auth-error" class="error-box hidden"></div>
 
-    <form id="login-form">
-      <div class="field">
-        <label for="login-email">Institute Email</label>
-        <input id="login-email" type="email" required placeholder="name@students.vnit.ac.in" />
-      </div>
-      <div class="field">
-        <label for="login-password">Password</label>
-        <input id="login-password" type="password" required />
-      </div>
-      <button type="submit" class="btn btn-primary">Sign In</button>
-    </form>
+    <div id="google-auth-section">
+      <p class="muted" style="margin-bottom: 1rem;">
+        Sign in with your official <strong>@students.vnit.ac.in</strong> Google account.
+      </p>
+      <div id="google-signin-btn" style="display: flex; justify-content: center;"></div>
+    </div>
 
     <form id="register-form" class="hidden">
+      <p class="muted" style="margin-bottom: 1rem;">
+        First-time login! Confirm your cohort details to load your timetable.
+      </p>
       <div class="field">
         <label for="reg-name">Full Name</label>
         <input id="reg-name" type="text" required placeholder="Aarav Deshmukh" />
       </div>
       <div class="field">
         <label for="reg-email">Institute Email</label>
-        <input id="reg-email" type="email" required placeholder="name@students.vnit.ac.in" />
-      </div>
-      <div class="field">
-        <label for="reg-password">Password (min 8 chars)</label>
-        <input id="reg-password" type="password" required minlength="8" />
+        <input id="reg-email" type="email" required readonly />
       </div>
 
       <div class="form-grid">
