@@ -265,4 +265,33 @@ document.getElementById('extra-form').addEventListener('submit', async (e) => {
   await loadDashboard(currentDate);
 });
 
+const toggleBtn = document.getElementById('theme-toggle');
+const savedTheme = localStorage.getItem('theme');
+
+if (savedTheme) {
+  document.documentElement.setAttribute('data-theme', savedTheme);
+}
+
+function updateToggleLabel() {
+  if (!toggleBtn) return;
+  const isDark =
+    document.documentElement.getAttribute('data-theme') === 'dark' ||
+    (!document.documentElement.getAttribute('data-theme') &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+  toggleBtn.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+}
+
+updateToggleLabel();
+
+toggleBtn?.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isCurrentlyDark = current === 'dark' || (!current && prefersDark);
+  const next = isCurrentlyDark ? 'light' : 'dark';
+
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateToggleLabel();
+});
+
 loadDashboard(currentDate);

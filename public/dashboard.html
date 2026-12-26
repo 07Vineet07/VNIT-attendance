@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VNIT Attendance — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -92,6 +95,17 @@
     </div>
   </div>
 
+  <button
+  id="theme-toggle"
+  type="button"
+  class="theme-fab"
+  aria-label="Toggle dark mode"
+  onclick="(function(b){var cur=document.documentElement.getAttribute('data-theme');var dark=cur?cur==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;var next=dark?'light':'dark';document.documentElement.setAttribute('data-theme',next);localStorage.setItem('theme',next);b.textContent=next==='dark'?'Light Mode':'Dark Mode';})(this)"
+>
+  Dark Mode
+</button>
+
   <script src="/js/app.js" defer></script>
+  <script src="/js/theme.js"></script>
 </body>
 </html>
