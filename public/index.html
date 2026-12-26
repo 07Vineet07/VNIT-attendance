@@ -4,25 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VNIT Attendance — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="auth-page">
   <div class="auth-card">
+    <div class="brand-badge">VNIT Nagpur</div>
     <h1>VNIT Attendance</h1>
-    <p class="muted">75% minimum attendance tracker for VNIT students.</p>
+    <p class="muted subtitle">75% minimum attendance tracker for students.</p>
 
     <div id="auth-error" class="error-box hidden"></div>
 
-    <div id="google-auth-section">
-      <p class="muted" style="margin-bottom: 1rem;">
+    <div id="google-auth-section" class="google-section">
+      <p class="muted" style="margin-bottom: 1.25rem; font-size: 0.92rem;">
         Sign in with your official <strong>@students.vnit.ac.in</strong> Google account.
       </p>
-      <div id="google-signin-btn" style="display: flex; justify-content: center;"></div>
+      <div id="google-signin-btn" class="google-btn-wrap"></div>
     </div>
 
     <form id="register-form" class="hidden">
-      <p class="muted" style="margin-bottom: 1rem;">
+      <p class="muted" style="margin-bottom: 1.25rem; font-size: 0.92rem;">
         First-time login! Confirm your cohort details to load your timetable.
       </p>
       <div class="field">
@@ -83,6 +87,17 @@
     </form>
   </div>
 
+  <button
+  id="theme-toggle"
+  type="button"
+  class="theme-fab"
+  aria-label="Toggle dark mode"
+  onclick="(function(b){var cur=document.documentElement.getAttribute('data-theme');var dark=cur?cur==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;var next=dark?'light':'dark';document.documentElement.setAttribute('data-theme',next);localStorage.setItem('theme',next);b.textContent=next==='dark'?'Light Mode':'Dark Mode';})(this)"
+>
+  Dark Mode
+</button>
+
   <script src="/js/auth.js" defer></script>
+  <script src="/js/theme.js"></script>
 </body>
 </html>
