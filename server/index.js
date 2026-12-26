@@ -3,7 +3,7 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const bcrypt = require('bcryptjs');
+const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
 const pool = require('./db');
 const { calculateCompliance } = require('./attendance');
@@ -11,12 +11,20 @@ const { calculateCompliance } = require('./attendance');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 if (!JWT_SECRET) {
   console.error('Missing JWT_SECRET in .env');
   process.exit(1);
 }
+
+if (!GOOGLE_CLIENT_ID) {
+  console.error('Missing GOOGLE_CLIENT_ID in .env');
+  process.exit(1);
+}
+
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 const VNIT_DOMAIN = '@students.vnit.ac.in';
 const BRANCHES = new Set(['CSE', 'ECE', 'EEE', 'MECH', 'CIV', 'CHE', 'MME', 'MIN', 'ARCH']);
@@ -76,6 +84,29 @@ function issueSession(res, user) {
   res.cookie('token', token, cookieOptions());
 }
 
+async function verifyGoogleCredential(credential) {
+  if (!credential) {
+    throw new Error('MISSING_CREDENTIAL');
+  }
+
+  const ticket = await googleClient.verifyIdToken({
+    idToken: credential,
+    audience: GOOGLE_CLIENT_ID,
+  });
+
+  const payload = ticket.getPayload();
+  const email = String(payload?.email || '').trim().toLowerCase();
+
+  if (!payload?.email_verified || !email.endsWith(VNIT_DOMAIN)) {
+    throw new Error('INVALID_DOMAIN');
+  }
+
+  return {
+    email,
+    fullName: String(payload.name || '').trim(),
+  };
+}
+
 // --- Page routes ---
 app.get('/', (req, res) => {
   if (readTokenUser(req)) return res.redirect('/dashboard');
@@ -92,22 +123,53 @@ app.get('/dashboard.html', (_req, res) => res.redirect('/dashboard'));
 app.use(express.static(path.join(__dirname, '../public'), { index: false }));
 
 // --- Auth API ---
+// Exposes the public Google Client ID so the frontend doesn't have to hardcode it
+app.get('/api/auth/config', (_req, res) => {
+  return res.json({ googleClientId: GOOGLE_CLIENT_ID });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    const { email, fullName } = await verifyGoogleCredential(req.body.credential);
+
+    const { rows } = await pool.query(
+      `SELECT id, email, full_name, batch, branch, section, lab_group, role
+       FROM users WHERE email = $1`,
+      [email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(200).json({
+        needsRegistration: true,
+        email,
+        full_name: fullName,
+      });
+    }
+
+    const user = rows[0];
+    issueSession(res, user);
+    return res.json({ needsRegistration: false, user });
+  } catch (err) {
+    if (err.message === 'MISSING_CREDENTIAL') {
+      return res.status(400).json({ error: 'Missing Google sign-in credential.' });
+    }
+    if (err.message === 'INVALID_DOMAIN') {
+      return res.status(403).json({ error: `Use your verified ${VNIT_DOMAIN} Google account.` });
+    }
+    console.error('Google auth error:', err);
+    return res.status(401).json({ error: 'Invalid Google sign-in token.' });
+  }
+});
+
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
-    const fullName = String(req.body.full_name || '').trim();
+    const { email, fullName: googleName } = await verifyGoogleCredential(req.body.credential);
+    const fullName = String(req.body.full_name || googleName || '').trim();
     const batch = Number(req.body.batch);
     const branch = String(req.body.branch || '').trim().toUpperCase();
     const section = String(req.body.section || '').trim().toUpperCase();
     const labGroup = String(req.body.lab_group || '').trim().toUpperCase();
 
-    if (!email.endsWith(VNIT_DOMAIN)) {
-      return res.status(400).json({ error: `Use your official ${VNIT_DOMAIN} email.` });
-    }
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-    }
     if (fullName.length < 2) {
       return res.status(400).json({ error: 'Enter your full name.' });
     }
@@ -118,49 +180,28 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ error: 'Invalid branch, section, or lab group.' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-
     const { rows } = await pool.query(
       `INSERT INTO users (email, password_hash, full_name, batch, branch, section, lab_group, role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'student')
+       VALUES ($1, NULL, $2, $3, $4, $5, $6, 'student')
        RETURNING id, email, full_name, batch, branch, section, lab_group, role`,
-      [email, passwordHash, fullName, batch, branch, section, labGroup]
+      [email, fullName, batch, branch, section, labGroup]
     );
 
     const user = rows[0];
     issueSession(res, user);
     return res.status(201).json({ user });
   } catch (err) {
+    if (err.message === 'MISSING_CREDENTIAL') {
+      return res.status(400).json({ error: 'Missing Google sign-in credential.' });
+    }
+    if (err.message === 'INVALID_DOMAIN') {
+      return res.status(403).json({ error: `Use your verified ${VNIT_DOMAIN} Google account.` });
+    }
     if (err.code === '23505') {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
     console.error(err);
     return res.status(500).json({ error: 'Server error during registration.' });
-  }
-});
-
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
-
-    const { rows } = await pool.query(
-      `SELECT id, email, password_hash, full_name, batch, branch, section, lab_group, role
-       FROM users WHERE email = $1`,
-      [email]
-    );
-
-    const record = rows[0];
-    if (!record || !(await bcrypt.compare(password, record.password_hash))) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
-    }
-
-    const { password_hash, ...user } = record;
-    issueSession(res, user);
-    return res.json({ user });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: 'Server error during login.' });
   }
 });
 

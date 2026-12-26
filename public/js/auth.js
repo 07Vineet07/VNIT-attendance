@@ -1,7 +1,8 @@
 const errorBox = document.getElementById('auth-error');
-const loginForm = document.getElementById('login-form');
+const googleSection = document.getElementById('google-auth-section');
 const registerForm = document.getElementById('register-form');
-const tabs = document.querySelectorAll('.tab');
+
+let pendingCredential = null;
 
 function showError(msg) {
   errorBox.textContent = msg;
@@ -13,53 +14,97 @@ function clearError() {
   errorBox.classList.add('hidden');
 }
 
-tabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    const mode = tab.dataset.tab;
-    tabs.forEach((t) => t.classList.toggle('active', t === tab));
-    loginForm.classList.toggle('hidden', mode !== 'login');
-    registerForm.classList.toggle('hidden', mode !== 'register');
-    clearError();
-  });
-});
-
-loginForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function handleGoogleCredentialResponse(response) {
   clearError();
+  pendingCredential = response.credential;
 
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email: document.getElementById('login-email').value,
-      password: document.getElementById('login-password').value,
-    }),
-  });
+  try {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: pendingCredential }),
+    });
 
-  const data = await res.json();
-  if (!res.ok) return showError(data.error || 'Sign-in failed.');
-  window.location.href = '/dashboard';
-});
+    const data = await res.json();
+    if (!res.ok) {
+      pendingCredential = null;
+      return showError(data.error || 'Google sign-in failed.');
+    }
+
+    if (data.needsRegistration) {
+      document.getElementById('reg-name').value = data.full_name || '';
+      document.getElementById('reg-email').value = data.email || '';
+      googleSection.classList.add('hidden');
+      registerForm.classList.remove('hidden');
+      return;
+    }
+
+    window.location.href = '/dashboard';
+  } catch {
+    pendingCredential = null;
+    showError('Network error during Google sign-in.');
+  }
+}
+
+async function initGoogleAuth() {
+  try {
+    const res = await fetch('/api/auth/config');
+    const data = await res.json();
+    if (!res.ok || !data.googleClientId) {
+      return showError('Google Sign-In is not configured on the server.');
+    }
+
+    const waitForGoogle = setInterval(() => {
+      if (window.google?.accounts?.id) {
+        clearInterval(waitForGoogle);
+        window.google.accounts.id.initialize({
+          client_id: data.googleClientId,
+          callback: handleGoogleCredentialResponse,
+        });
+        window.google.accounts.id.renderButton(
+          document.getElementById('google-signin-btn'),
+          {
+            theme: 'outline',
+            size: 'large',
+            width: 320,
+            text: 'signin_with',
+          }
+        );
+      }
+    }, 50);
+  } catch {
+    showError('Could not load Google Sign-In.');
+  }
+}
 
 registerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError();
 
-  const res = await fetch('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      full_name: document.getElementById('reg-name').value,
-      email: document.getElementById('reg-email').value,
-      password: document.getElementById('reg-password').value,
-      batch: document.getElementById('reg-batch').value,
-      branch: document.getElementById('reg-branch').value,
-      section: document.getElementById('reg-section').value,
-      lab_group: document.getElementById('reg-lab').value,
-    }),
-  });
+  if (!pendingCredential) {
+    return showError('Please sign in with Google first.');
+  }
 
-  const data = await res.json();
-  if (!res.ok) return showError(data.error || 'Registration failed.');
-  window.location.href = '/dashboard';
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        credential: pendingCredential,
+        full_name: document.getElementById('reg-name').value,
+        batch: document.getElementById('reg-batch').value,
+        branch: document.getElementById('reg-branch').value,
+        section: document.getElementById('reg-section').value,
+        lab_group: document.getElementById('reg-lab').value,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return showError(data.error || 'Registration failed.');
+    window.location.href = '/dashboard';
+  } catch {
+    showError('Network error during registration.');
+  }
 });
+
+initGoogleAuth();
