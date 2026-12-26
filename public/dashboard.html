@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VNIT Attendance — Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div>
+        <div class="brand">VNIT Attendance</div>
+        <div id="cohort-label" class="muted">Loading...</div>
+      </div>
+      <div class="nav-right">
+        <span id="user-name" class="muted"></span>
+        <button id="logout-btn" type="button" class="btn btn-sm">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <div class="section-header">
+        <div>
+          <h2>Daily Attendance</h2>
+          <div id="date-label" class="muted"></div>
+        </div>
+        <div class="date-controls">
+          <button id="prev-day" type="button" class="btn btn-sm">&larr;</button>
+          <button id="today-btn" type="button" class="btn btn-sm">Today</button>
+          <button id="next-day" type="button" class="btn btn-sm">&rarr;</button>
+          <button id="open-extra-btn" type="button" class="btn btn-sm">+ Add Extra Class</button>
+        </div>
+      </div>
+
+      <div id="holiday-banner" class="holiday-banner hidden"></div>
+      <div id="class-list" class="stack"></div>
+
+      <div id="extra-section" class="hidden" style="margin-top: 1rem;">
+        <div class="muted" style="font-weight: 700; text-transform: uppercase; font-size: 0.72rem; margin-bottom: 0.4rem;">
+          Extra / Makeup Sessions
+        </div>
+        <div id="extra-list" class="stack"></div>
+      </div>
+    </section>
+
+    <section style="margin-top: 2.25rem;">
+      <div class="section-header">
+        <h2>Course Compliance</h2>
+      </div>
+      <div id="compliance-grid" class="compliance-grid"></div>
+    </section>
+  </main>
+
+  <div id="extra-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>Log Extra / Makeup Class</h3>
+      <p id="extra-date-label" class="muted"></p>
+      <div id="extra-error" class="error-box hidden"></div>
+
+      <form id="extra-form">
+        <div class="field">
+          <label for="extra-course">Course</label>
+          <select id="extra-course" required></select>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="extra-type">Type</label>
+            <select id="extra-type">
+              <option value="L">Lecture (L)</option>
+              <option value="T">Tutorial (T)</option>
+              <option value="P">Practical (P)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="extra-status">Status</label>
+            <select id="extra-status">
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="excused">Excused / OD</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="close-extra-btn" type="button" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="width: auto;">Save Class</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js" defer></script>
+</body>
+</html>
